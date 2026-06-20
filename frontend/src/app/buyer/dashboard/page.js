@@ -40,10 +40,20 @@ export default function BuyerDashboard() {
   const [profile, setProfile] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [reviewedKeys, setReviewedKeys] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const prevUnreadCountRef = useRef(0);
+
+  // Review Modal states
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewTransactionId, setReviewTransactionId] = useState(null);
+  const [reviewProductId, setReviewProductId] = useState(null);
+  const [reviewProductName, setReviewProductName] = useState('');
+  const [reviewProductImage, setReviewProductImage] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
 
   // Sidebar Tabs state: 'orders', 'edit_profile', 'notifications', 'vouchers'
   const [activeTab, setActiveTab] = useState('orders');
@@ -94,6 +104,7 @@ export default function BuyerDashboard() {
       const newNotifications = dashboard.notifications || [];
       setNotifications(newNotifications);
       setOrders(dashboard.orders || []);
+      setReviewedKeys(new Set(dashboard.reviewedKeys || []));
 
       // Check if we have new unread notifications
       const currentUnreadCount = newNotifications.filter(n => !n.read).length;
@@ -335,6 +346,50 @@ export default function BuyerDashboard() {
       } catch (err) {
         await showAlert('Gagal', 'Gagal menyelesaikan pesanan: ' + err.message, 'error');
       }
+    }
+  };
+
+  const handleOpenReviewModal = (transactionId, item) => {
+    setReviewTransactionId(transactionId);
+    setReviewProductId(item.product?.productId);
+    setReviewProductName(item.product?.name || '');
+    setReviewProductImage(item.product?.imageUrl || resolveProductImage(item.product?.name, item.product?.category));
+    setReviewRating(5);
+    setReviewComment('');
+    setShowReviewModal(true);
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    if (!reviewComment.trim()) {
+      await showAlert('Gagal', 'Ulasan tidak boleh kosong!', 'error');
+      return;
+    }
+    if (reviewComment.trim().length > 500) {
+      await showAlert('Gagal', 'Ulasan maksimal 500 karakter!', 'error');
+      return;
+    }
+    try {
+      const payload = {
+        transactionId: reviewTransactionId,
+        productId: reviewProductId,
+        rating: reviewRating,
+        comment: reviewComment.trim()
+      };
+      const res = await api.addReview(payload);
+      if (res.status === 'success') {
+        await showAlert('Berhasil', 'Ulasan Anda berhasil dikirim!', 'success');
+        setShowReviewModal(false);
+        const key = `${reviewTransactionId}_${reviewProductId}`;
+        setReviewedKeys(prev => {
+          const next = new Set(prev);
+          next.add(key);
+          return next;
+        });
+        loadDashboardData();
+      }
+    } catch (err) {
+      await showAlert('Gagal', err.message || 'Gagal mengirim ulasan.', 'error');
     }
   };
 
@@ -808,16 +863,34 @@ export default function BuyerDashboard() {
                           {/* Items List inside the Order */}
                           <div className="flex flex-col gap-3">
                             {o.itemList?.map((item, idx) => (
-                              <div key={idx} className="flex gap-3 items-center">
-                                <img 
-                                  src={item.product?.imageUrl || resolveProductImage(item.product?.name, item.product?.category)} 
-                                  alt={item.product?.name} 
-                                  className="w-12 h-12 object-cover rounded-xl border" 
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-bold text-on-surface truncate mb-0.5">{item.product?.name}</p>
-                                  <p className="text-xs text-on-surface-variant/70">Jumlah: {item.quantity}x @ Rp {item.product?.price?.toLocaleString('id-ID')}</p>
+                              <div key={idx} className="flex gap-3 items-center justify-between">
+                                <div className="flex gap-3 items-center min-w-0 flex-1">
+                                  <img 
+                                    src={item.product?.imageUrl || resolveProductImage(item.product?.name, item.product?.category)} 
+                                    alt={item.product?.name} 
+                                    className="w-12 h-12 object-cover rounded-xl border" 
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-bold text-on-surface truncate mb-0.5">{item.product?.name}</p>
+                                    <p className="text-xs text-on-surface-variant/70">Jumlah: {item.quantity}x @ Rp {item.product?.price?.toLocaleString('id-ID')}</p>
+                                  </div>
                                 </div>
+                                {o.status === 'DELIVERED' && (
+                                  <div className="flex-shrink-0">
+                                    {reviewedKeys.has(`${o.transactionId}_${item.product?.productId}`) ? (
+                                      <span className="px-3 py-1 bg-surface-container-low text-on-surface-variant/70 rounded-lg text-xs font-bold border border-outline-variant/10">
+                                        Sudah Diulas
+                                      </span>
+                                    ) : (
+                                      <button 
+                                        onClick={() => handleOpenReviewModal(o.transactionId, item)}
+                                        className="px-3 py-1.5 bg-[#00aa5b] text-white rounded-lg text-xs font-bold hover:bg-[#008f4c] transition-all border-0 cursor-pointer"
+                                      >
+                                        Tulis Ulasan
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -1008,6 +1081,94 @@ export default function BuyerDashboard() {
                 <button 
                   type="button" 
                   onClick={() => { setShowUpgradeModal(false); setUpgradeShopName(''); }} 
+                  className="px-5 py-3 rounded-2xl border border-outline-variant font-bold text-sm hover:bg-surface-container-low transition-all bg-transparent cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* REVIEW MODAL */}
+      {showReviewModal && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl p-8 border border-outline-variant/30 shadow-2xl max-w-md w-full relative animate-fade-in-up">
+            <h3 className="font-display-lg text-headline-sm font-extrabold text-on-surface mb-2 flex items-center gap-2">
+              <span className="material-symbols-outlined" style={{ color: '#00aa5b' }}>rate_review</span> Tulis Ulasan Produk
+            </h3>
+            <p className="text-on-surface-variant text-sm mb-6 leading-relaxed">
+              Berikan penilaian dan ulasan Anda untuk produk yang telah Anda beli. Ulasan Anda sangat membantu pembeli lain dan penjual.
+            </p>
+
+            <div className="flex gap-3 items-center bg-surface-container-low p-3 rounded-2xl border border-outline-variant/10 mb-4">
+              <img 
+                src={reviewProductImage} 
+                alt={reviewProductName} 
+                className="w-12 h-12 object-cover rounded-xl border bg-white" 
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-on-surface truncate mb-0.5">{reviewProductName}</p>
+                <p className="text-xs text-on-surface-variant/70">ID Transaksi: #{reviewTransactionId}</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
+              <div className="flex flex-col items-center gap-2 py-2">
+                <label className="text-xs font-bold text-on-surface-variant/80 uppercase tracking-wider block">Penilaian Produk</label>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="p-1 hover:scale-110 active:scale-95 transition-all bg-transparent border-0 cursor-pointer outline-none"
+                    >
+                      <span 
+                        className="material-symbols-outlined text-3xl font-bold" 
+                        style={{ 
+                          fontVariationSettings: star <= reviewRating ? "'FILL' 1" : "'FILL' 0",
+                          color: star <= reviewRating ? '#ffc107' : '#ced4da' 
+                        }}
+                      >
+                        star
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-[#00aa5b]">
+                  {reviewRating === 5 && 'Sangat Puas'}
+                  {reviewRating === 4 && 'Puas'}
+                  {reviewRating === 3 && 'Cukup'}
+                  {reviewRating === 2 && 'Buruk'}
+                  {reviewRating === 1 && 'Sangat Buruk'}
+                </span>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-on-surface-variant/80 uppercase tracking-wider block mb-2">Ulasan Anda</label>
+                <textarea
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  className="w-full p-3.5 border-2 border-outline-variant/30 focus:border-primary rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none text-sm transition-all text-on-surface bg-white"
+                  rows={4}
+                  maxLength={500}
+                  placeholder="Ceritakan pengalaman Anda menggunakan produk ini..."
+                  required
+                />
+                <div className="text-right text-[10px] text-on-surface-variant/50 mt-1">
+                  {reviewComment.length}/500 karakter
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-4">
+                <button type="submit" className="flex-1 py-3 text-white font-bold rounded-2xl active:scale-95 transition-all shadow-md border-0 cursor-pointer" style={{ backgroundColor: '#00aa5b' }}>
+                  Kirim Ulasan
+                </button>
+                <button 
+                  type="button" 
+                  onClick={() => { setShowReviewModal(false); }} 
                   className="px-5 py-3 rounded-2xl border border-outline-variant font-bold text-sm hover:bg-surface-container-low transition-all bg-transparent cursor-pointer"
                 >
                   Batal
