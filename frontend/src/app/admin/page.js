@@ -59,6 +59,7 @@ export default function AdminDashboard() {
     try {
       const res = await api.blockUserByAdmin(userId);
       await showAlert('Berhasil', res.message || 'User berhasil diblokir', 'success');
+      setUsers(users.map(u => u.userId === userId ? { ...u, blocked: !u.blocked } : u));
     } catch (err) {
       await showAlert('Gagal', 'Gagal memblokir user: ' + err.message, 'error');
     }
@@ -461,10 +462,10 @@ export default function AdminDashboard() {
                             <div className="d-inline-flex gap-2">
                               <button
                                 onClick={() => handleBlockUser(u.userId)}
-                                className="btn btn-sm btn-outline-warning fw-bold rounded-pill px-3"
+                                className={`btn btn-sm fw-bold rounded-pill px-3 ${u.blocked ? 'btn-outline-success' : 'btn-outline-warning'}`}
                                 style={{ fontSize: '12px' }}
                               >
-                                <i className="fa-solid fa-ban me-1"></i> Blokir
+                                <i className={`fa-solid ${u.blocked ? 'fa-unlock' : 'fa-ban'} me-1`}></i> {u.blocked ? 'Buka Blokir' : 'Blokir'}
                               </button>
                               <button
                                 onClick={() => handleDeleteUser(u.userId)}

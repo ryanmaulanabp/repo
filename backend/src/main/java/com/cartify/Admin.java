@@ -17,6 +17,7 @@ public class Admin extends User {
     }
 
     public void blockUser(User u) {
+        u.setBlocked(true);
         System.out.println("Admin memblokir pengguna: " + u.getName());
     }
 

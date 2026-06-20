@@ -20,6 +20,8 @@ public abstract class User {
     @Column(columnDefinition = "LONGTEXT")
     protected String profilePhoto;
 
+    protected boolean blocked = false;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_addresses", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "address", columnDefinition = "VARCHAR(200)")
@@ -151,4 +153,6 @@ public abstract class User {
     public void setCart(Cart cart) { this.cart = cart; }
     public List<Transaction> getOrderHistory() { return orderHistory; }
     public void setOrderHistory(List<Transaction> orderHistory) { this.orderHistory = orderHistory; }
+    public boolean isBlocked() { return blocked; }
+    public void setBlocked(boolean blocked) { this.blocked = blocked; }
 }

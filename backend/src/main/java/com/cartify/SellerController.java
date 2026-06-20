@@ -145,6 +145,7 @@ public class SellerController {
         Product product = productRepository.findById(id).orElse(null);
 
         if (seller != null && product != null) {
+            productRepository.disconnectOrderItems(id);
             seller.removeProduct(id);
             productRepository.delete(product);
             userRepository.save(seller);

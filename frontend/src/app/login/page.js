@@ -88,25 +88,27 @@ export default function LoginPage() {
           },
         });
 
-        if (activeTab === 'login') {
-          const btnDiv = document.getElementById('google-login-btn');
-          if (btnDiv) {
-            window.google.accounts.id.renderButton(btnDiv, {
-              theme: 'outline',
-              size: 'large',
-              width: 320,
-            });
+        setTimeout(() => {
+          if (activeTab === 'login') {
+            const btnDiv = document.getElementById('google-login-btn');
+            if (btnDiv) {
+              window.google.accounts.id.renderButton(btnDiv, {
+                theme: 'outline',
+                size: 'large',
+                width: 320,
+              });
+            }
+          } else {
+            const btnRegDiv = document.getElementById('google-register-btn');
+            if (btnRegDiv) {
+              window.google.accounts.id.renderButton(btnRegDiv, {
+                theme: 'outline',
+                size: 'large',
+                width: 320,
+              });
+            }
           }
-        } else {
-          const btnRegDiv = document.getElementById('google-register-btn');
-          if (btnRegDiv) {
-            window.google.accounts.id.renderButton(btnRegDiv, {
-              theme: 'outline',
-              size: 'large',
-              width: 320,
-            });
-          }
-        }
+        }, 150);
       }
     };
 

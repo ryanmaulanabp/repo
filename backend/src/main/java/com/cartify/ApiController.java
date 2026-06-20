@@ -44,6 +44,7 @@ public class ApiController {
         uMap.put("addresses", user.getAddresses());
         uMap.put("role", user.getRole());
         uMap.put("profilePhoto", user.getProfilePhoto());
+        uMap.put("blocked", user.isBlocked());
         if (user instanceof Seller) {
             uMap.put("shopName", ((Seller) user).getShopName());
             uMap.put("shopCategory", ((Seller) user).getShopCategory());
@@ -224,6 +225,9 @@ public class ApiController {
         Optional<User> optUser = userRepository.findByEmail(email.trim().toLowerCase());
         if (optUser.isPresent() && (optUser.get().getPassword().equals(password) || BCrypt.checkpw(password, optUser.get().getPassword()))) {
             User user = optUser.get();
+            if (user.isBlocked()) {
+                return ResponseEntity.status(403).body(Map.of("message", "Akun Anda telah ditangguhkan/diblokir oleh Admin!"));
+            }
             user.login();
             session.setAttribute("user", user);
             return ResponseEntity.ok(Map.of("status", "success", "user", formatUser(user)));
@@ -396,6 +400,10 @@ public class ApiController {
         if (dbUser == null) {
             session.invalidate();
             return ResponseEntity.status(401).body(Map.of("message", "User tidak ditemukan"));
+        }
+        if (dbUser.isBlocked()) {
+            session.invalidate();
+            return ResponseEntity.status(403).body(Map.of("message", "Akun Anda telah ditangguhkan/diblokir oleh Admin!"));
         }
         session.setAttribute("user", dbUser);
         return ResponseEntity.ok(Map.of("user", formatUser(dbUser)));
@@ -971,7 +979,7 @@ public class ApiController {
 
             // Add revenue to Seller
             for (OrderItem item : t.getItemList()) {
-                Seller seller = item.getProduct().getSeller();
+                Seller seller = item.getProduct() != null ? item.getProduct().getSeller() : null;
                 if (seller != null) {
                     Seller dbSeller = (Seller) userRepository.findById(seller.getUserId()).orElse(null);
                     if (dbSeller != null) {
@@ -1055,7 +1063,7 @@ public class ApiController {
                 .collect(Collectors.toList());
 
         List<Transaction> incomingOrders = transactionRepository.findAll().stream()
-                .filter(t -> t.getItemList().stream().anyMatch(item -> item.getProduct().getSeller() != null && item.getProduct().getSeller().getUserId().equals(seller.getUserId())))
+                .filter(t -> t.getItemList().stream().anyMatch(item -> item.getProduct() != null && item.getProduct().getSeller() != null && item.getProduct().getSeller().getUserId().equals(seller.getUserId())))
                 .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
                 .collect(Collectors.toList());
 
@@ -1236,6 +1244,7 @@ public class ApiController {
         Product product = productRepository.findById(id).orElse(null);
 
         if (seller != null && product != null) {
+            productRepository.disconnectOrderItems(id);
             seller.removeProduct(id);
             productRepository.delete(product);
             userRepository.save(seller);
@@ -1578,8 +1587,16 @@ public class ApiController {
         String userId = payload.get("userId");
         User target = userRepository.findById(userId).orElse(null);
         if (target != null) {
-            ((Admin) loggedInUser).blockUser(target); // Calls diagram method logging action
-            return ResponseEntity.ok(Map.of("status", "success", "message", "User " + target.getName() + " berhasil diblokir (simulasi)"));
+            boolean currentlyBlocked = target.isBlocked();
+            if (currentlyBlocked) {
+                target.setBlocked(false);
+                userRepository.save(target);
+                return ResponseEntity.ok(Map.of("status", "success", "message", "Blokir User " + target.getName() + " berhasil dibuka"));
+            } else {
+                ((Admin) loggedInUser).blockUser(target); // Calls diagram method logging action
+                userRepository.save(target);
+                return ResponseEntity.ok(Map.of("status", "success", "message", "User " + target.getName() + " berhasil diblokir"));
+            }
         }
         return ResponseEntity.status(404).body(Map.of("message", "User tidak ditemukan"));
     }
@@ -1610,6 +1627,7 @@ public class ApiController {
         String productId = payload.get("productId");
         Product product = productRepository.findById(productId).orElse(null);
         if (product != null) {
+            productRepository.disconnectOrderItems(productId);
             productRepository.delete(product);
             return ResponseEntity.ok(Map.of("status", "success", "message", "Produk berhasil dihapus oleh Admin"));
         }

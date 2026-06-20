@@ -197,7 +197,7 @@ public class BuyerController {
 
             // 2. Distribute revenue to the respective sellers
             for (OrderItem item : t.getItemList()) {
-                Seller seller = item.getProduct().getSeller();
+                Seller seller = item.getProduct() != null ? item.getProduct().getSeller() : null;
                 if (seller != null) {
                     Seller dbSeller = (Seller) userRepository.findById(seller.getUserId()).orElse(null);
                     if (dbSeller != null) {
