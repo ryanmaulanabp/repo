@@ -30,7 +30,45 @@ public class DatabaseSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         if (userRepository.count() > 0) {
-            System.out.println("=== Database sudah terisi, skip seeding. ===");
+            System.out.println("=== Database sudah terisi, check seeder notifikasi seller... ===");
+            long seedNotifsCount = notificationRepository.findAll().stream()
+                .filter(n -> n.getNotificationId() != null && n.getNotificationId().startsWith("NOTIF-SEED-"))
+                .count();
+            if (seedNotifsCount == 0) {
+                System.out.println("- Menambah notifikasi seller yang belum ada...");
+                Seller seller1 = (Seller) userRepository.findById("U-seller1").orElse(null);
+                Seller seller2 = (Seller) userRepository.findById("U-seller2").orElse(null);
+                Seller seller3 = (Seller) userRepository.findById("U-seller3").orElse(null);
+                
+                int notifCounter = 1;
+                for (Seller seller : new Seller[]{seller1, seller2, seller3}) {
+                    if (seller != null) {
+                        String sId = seller.getUserId();
+                        
+                        Notification n1 = new Notification(
+                            "NOTIF-SEED-" + notifCounter++,
+                            seller,
+                            "Pesanan baru #TX-SEED-" + sId + "-2 telah dibayar dan siap dikemas oleh Anda!"
+                        );
+                        notificationRepository.save(n1);
+
+                        Notification n2 = new Notification(
+                            "NOTIF-SEED-" + notifCounter++,
+                            seller,
+                            "Toko Anda menerima ulasan baru (5 Bintang) untuk produk unggulan Anda dari pembeli!"
+                        );
+                        notificationRepository.save(n2);
+
+                        Notification n3 = new Notification(
+                            "NOTIF-SEED-" + notifCounter++,
+                            seller,
+                            "Penarikan dana pendapatan dari penjualan berhasil diproses ke rekening terdaftar."
+                        );
+                        notificationRepository.save(n3);
+                    }
+                }
+                System.out.println("- Notifikasi dummy untuk Seller berhasil seeded");
+            }
             return;
         }
         System.out.println("=== Memulai Seeding Data Awal... ===");
@@ -284,6 +322,34 @@ public class DatabaseSeeder implements CommandLineRunner {
                 }
             }
             System.out.println("- Transaksi dummy (12 per seller) berhasil seeded");
+
+            // 7. Seed Notifications for Sellers to simulate dashboard activity
+            int notifCounter = 1;
+            for (Seller seller : new Seller[]{seller1, seller2, seller3}) {
+                String sId = seller.getUserId();
+                
+                Notification n1 = new Notification(
+                    "NOTIF-SEED-" + notifCounter++,
+                    seller,
+                    "Pesanan baru #TX-SEED-" + sId + "-2 telah dibayar dan siap dikemas oleh Anda!"
+                );
+                notificationRepository.save(n1);
+
+                Notification n2 = new Notification(
+                    "NOTIF-SEED-" + notifCounter++,
+                    seller,
+                    "Toko Anda menerima ulasan baru (5 Bintang) untuk produk unggulan Anda dari pembeli!"
+                );
+                notificationRepository.save(n2);
+
+                Notification n3 = new Notification(
+                    "NOTIF-SEED-" + notifCounter++,
+                    seller,
+                    "Penarikan dana pendapatan dari penjualan berhasil diproses ke rekening terdaftar."
+                );
+                notificationRepository.save(n3);
+            }
+            System.out.println("- Notifikasi dummy untuk Seller berhasil seeded");
             System.out.println("=== Seeding Data Selesai dengan Sukses! ===");
     }
 }
